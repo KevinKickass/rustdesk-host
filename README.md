@@ -1,3 +1,105 @@
+# RustDesk Host
+
+An unattended, UI-free and strictly incoming-only build of the official RustDesk client.
+This is the endpoint installed on a machine that should be controlled remotely. It is not
+the separate `hbbs`/`hbbr` rendezvous and relay server.
+
+The `host-only` feature changes the security boundary at compile time:
+
+- outgoing remote-control, file-transfer, camera, port-forwarding, terminal and RDP commands
+  are rejected by the dedicated `rustdesk-host` entry point;
+- the RustDesk client connection path is blocked even if another internal caller reaches it;
+- approval is permanent-password-only; temporary passwords and click approval are disabled;
+- the connection manager has no GUI and rejects unauthenticated requests;
+- no tray or normal RustDesk main window is started.
+
+The host still makes outbound network connections to a RustDesk rendezvous/relay server. Those
+connections are required so other clients can find and reach it. "Incoming-only" means this
+binary cannot initiate a remote-control session to another device.
+
+## Build
+
+Initialize the submodule and use the dedicated Fedora 43 x86_64 container build. Locally it uses
+rootless Podman; its image store, Cargo cache and build output all live below `target/` in this
+checkout:
+
+```sh
+git submodule update --init --recursive
+./build-host.sh
+```
+
+The resulting Fedora binary is `target/host-release/rustdesk-host`.
+
+The GitHub Actions workflow builds two downloadable artifacts:
+
+- `rustdesk-host-fedora43-x86_64`
+- `rustdesk-host-windows-x86` (32-bit Windows executable plus its 32-bit `sciter.dll`)
+
+Set `CONTAINER_ENGINE=docker` only when Docker is preferred. For a native build with RustDesk's
+dependencies already installed:
+
+```sh
+cargo build --locked --release --bin rustdesk-host --no-default-features \
+  --features host-only,use_dasp,linux-pkg-config
+```
+
+## Install on Linux
+
+```sh
+sudo install -Dm755 target/host-release/rustdesk-host /opt/rustdesk-host/rustdesk-host
+sudo install -Dm644 packaging/rustdesk-host.service \
+  /etc/systemd/system/rustdesk-host.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now rustdesk-host
+sudo /opt/rustdesk-host/rustdesk-host --password 'choose-a-long-password'
+sudo /opt/rustdesk-host/rustdesk-host --get-id
+```
+
+For a self-hosted RustDesk server, configure its address and public key after starting the
+service:
+
+```sh
+sudo /opt/rustdesk-host/rustdesk-host --option custom-rendezvous-server rustdesk.example.com
+sudo /opt/rustdesk-host/rustdesk-host --option key 'SERVER_PUBLIC_KEY'
+sudo systemctl restart rustdesk-host
+```
+
+RustDesk still needs a capturable graphical session. "UI-free" removes the local client UI; it
+does not create a virtual desktop on a machine without X11, Wayland or a supported DRM setup.
+
+Run `rustdesk-host --help` for the restricted command list.
+
+## Install on Windows (32-bit build)
+
+Extract both files from the `rustdesk-host-windows-x86` artifact. Then run an elevated
+PowerShell. This installs the executable in RustDesk's expected path and creates only the
+Windows service, without a tray or desktop shortcut:
+
+```powershell
+$programFiles = ${env:ProgramFiles(x86)}
+if (-not $programFiles) { $programFiles = $env:ProgramFiles }
+$hostDir = Join-Path $programFiles 'RustDesk'
+New-Item -ItemType Directory -Force $hostDir | Out-Null
+Copy-Item .\rustdesk-host-x86.exe (Join-Path $hostDir 'RustDesk.exe')
+Copy-Item .\sciter.dll (Join-Path $hostDir 'sciter.dll')
+
+$exe = Join-Path $hostDir 'RustDesk.exe'
+New-Service -Name RustDesk -DisplayName 'RustDesk Host' -BinaryPathName ('"' + $exe + '" --service') -StartupType Automatic
+New-NetFirewallRule -DisplayName 'RustDesk Host (inbound)' -Direction Inbound -Action Allow -Program $exe
+Start-Service RustDesk
+
+& $exe --password 'choose-a-long-password'
+& $exe --get-id
+```
+
+If the normal RustDesk client is already installed, remove or stop it first because it uses the
+same service name and configuration.
+
+## Upstream RustDesk README
+
+This fork tracks [rustdesk/rustdesk](https://github.com/rustdesk/rustdesk). The original project
+documentation follows.
+
 <p align="center">
   <img src="res/logo-header.svg" alt="RustDesk - Your remote desktop"><br>
   <a href="#raw-steps-to-build">Build</a> •
@@ -178,4 +280,3 @@ Please ensure that you run these commands from the root of the RustDesk reposito
 ![File Transfer](https://github.com/rustdesk/rustdesk/assets/28412477/39511ad3-aa9a-4f8c-8947-1cce286a46ad)
 
 ![TCP Tunneling](https://github.com/rustdesk/rustdesk/assets/28412477/78e8708f-e87e-4570-8373-1360033ea6c5)
-

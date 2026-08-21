@@ -1,0 +1,19 @@
+[Unit]
+Description=RustDesk incoming-only host
+Wants=network-online.target
+After=network-online.target systemd-user-sessions.service
+
+[Service]
+Type=simple
+ExecStart=/opt/rustdesk-host/rustdesk-host --service
+Restart=on-failure
+RestartSec=3
+KillMode=control-group
+TimeoutStopSec=30
+User=root
+LimitNOFILE=100000
+Environment=PULSE_LATENCY_MSEC=60
+Environment=PIPEWIRE_LATENCY=1024/48000
+
+[Install]
+WantedBy=multi-user.target

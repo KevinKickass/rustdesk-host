@@ -1,0 +1,44 @@
+FROM fedora:43
+
+ARG RUST_VERSION=1.88.0
+
+RUN dnf install -y --setopt=install_weak_deps=False \
+        alsa-lib-devel \
+        clang \
+        curl \
+        gcc \
+        gcc-c++ \
+        git \
+        gstreamer1-devel \
+        gstreamer1-plugins-base-devel \
+        gtk3-devel \
+        libaom-devel \
+        libvpx-devel \
+        libXfixes-devel \
+        libXrandr-devel \
+        libXtst-devel \
+        libxcb-devel \
+        libyuv-devel \
+        make \
+        nasm \
+        openssl-devel \
+        opus-devel \
+        pkg-config \
+        pulseaudio-libs-devel \
+        yasm \
+    && dnf clean all
+
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+    | sh -s -- -y --profile minimal --default-toolchain "${RUST_VERSION}"
+
+ENV PATH=/root/.cargo/bin:${PATH}
+ENV CARGO_HOME=/cargo
+ENV CARGO_TARGET_DIR=/output
+ENV CXXFLAGS="-include cstdint"
+ENV OPENSSL_NO_VENDOR=1
+COPY packaging/build-host-container.sh /usr/local/bin/build-rustdesk-host
+
+WORKDIR /source
+COPY . /source
+
+CMD ["/usr/local/bin/build-rustdesk-host"]

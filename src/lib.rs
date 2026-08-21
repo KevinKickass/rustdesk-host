@@ -61,6 +61,12 @@ mod ui_session_interface;
 
 mod hbbs_http;
 
+#[cfg(all(
+    feature = "host-only",
+    not(any(target_os = "android", target_os = "ios"))
+))]
+pub mod host;
+
 #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
 pub mod clipboard_file;
 

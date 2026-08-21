@@ -1,0 +1,10 @@
+.git
+target
+build
+flutter/build
+flutter/linux/build
+flutter/linux/cmake-build-debug
+appimage/AppDir
+flatpak/.flatpak-builder
+flatpak/build
+flatpak/repo
