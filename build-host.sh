@@ -41,4 +41,5 @@ trap cleanup EXIT
 
 "${container_cmd[@]}" start --attach "$container"
 install -m 0755 "$build_output/package/rustdesk-host" "$output/rustdesk-host"
-echo "Built $output/rustdesk-host"
+install -m 0755 "$build_output/package/libsciter-gtk.so" "$output/libsciter-gtk.so"
+echo "Built $output/rustdesk-host and $output/libsciter-gtk.so"

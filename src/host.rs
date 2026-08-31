@@ -1,56 +1,3 @@
-use crate::ui_cm_interface::{self, Client, ConnectionManager, InvokeUiCM};
-use hbb_common::log;
-
-#[derive(Clone, Default)]
-struct HeadlessConnectionManager;
-
-impl InvokeUiCM for HeadlessConnectionManager {
-    fn add_connection(&self, client: &Client) {
-        if client.authorized {
-            log::info!(
-                "accepted incoming connection {} from {}",
-                client.id,
-                client.peer_id
-            );
-        } else {
-            log::warn!(
-                "rejected unauthenticated incoming connection {} from {}",
-                client.id,
-                client.peer_id
-            );
-            ui_cm_interface::close(client.id);
-        }
-    }
-
-    fn remove_connection(&self, id: i32, _close: bool) {
-        log::info!("incoming connection {id} closed");
-    }
-
-    fn new_message(&self, id: i32, _text: String) {
-        log::debug!("ignored chat message on incoming connection {id}");
-    }
-
-    fn change_theme(&self, _dark: String) {}
-
-    fn change_language(&self) {}
-
-    fn show_elevation(&self, _show: bool) {}
-
-    fn update_voice_call_state(&self, client: &Client) {
-        if client.incoming_voice_call {
-            log::warn!(
-                "closed incoming connection {} after unsupported voice-call request",
-                client.id
-            );
-            ui_cm_interface::close(client.id);
-        }
-    }
-
-    fn file_transfer_log(&self, action: &str, entry: &str) {
-        log::info!("file transfer {action}: {entry}");
-    }
-}
-
 fn initialize(log_name: &str) -> bool {
     if !crate::common::global_init() {
         eprintln!("Global initialization failed.");
@@ -62,7 +9,7 @@ fn initialize(log_name: &str) -> bool {
     true
 }
 
-fn enforce_host_policy() {
+pub(crate) fn enforce_host_policy() {
     hbb_common::config::HARD_SETTINGS
         .write()
         .unwrap()
@@ -93,16 +40,12 @@ fn run_service() -> i32 {
     0
 }
 
-fn run_connection_manager() -> i32 {
-    if !initialize("cm") {
-        return 1;
-    }
-    #[cfg(target_os = "linux")]
-    std::thread::spawn(crate::ipc::start_pa);
-    let cm = ConnectionManager {
-        ui_handler: HeadlessConnectionManager,
+fn run_ui() -> i32 {
+    let Some(mut args) = crate::core_main::core_main() else {
+        crate::common::global_clean();
+        return 0;
     };
-    ui_cm_interface::start_ipc(cm);
+    crate::ui::start(&mut args);
     crate::common::global_clean();
     0
 }
@@ -113,7 +56,7 @@ fn print_help() {
          \n\
          Usage: rustdesk-host [COMMAND]\n\
          \n\
-         With no command, starts the incoming-only host.\n\
+         With no command, opens the incoming-only host window.\n\
          \n\
          Runtime commands:\n\
            --server                 Run the user-session host\n\
@@ -155,9 +98,10 @@ fn is_administrative_command(command: &str) -> bool {
 pub fn run() -> i32 {
     let command = std::env::args().nth(1);
     match command.as_deref() {
-        None | Some("--server") => run_server(),
+        None => run_ui(),
+        Some("--server") => run_server(),
         Some("--service") => run_service(),
-        Some("--cm") => run_connection_manager(),
+        Some("--cm") => run_ui(),
         Some("--help" | "-h") => {
             print_help();
             0

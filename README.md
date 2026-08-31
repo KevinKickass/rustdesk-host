@@ -1,6 +1,6 @@
 # RustDesk Host
 
-An unattended, UI-free and strictly incoming-only build of the official RustDesk client.
+An unattended, minimal-UI and strictly incoming-only build of the official RustDesk client.
 This is the endpoint installed on a machine that should be controlled remotely. It is not
 the separate `hbbs`/`hbbr` rendezvous and relay server.
 
@@ -10,8 +10,8 @@ The `host-only` feature changes the security boundary at compile time:
   are rejected by the dedicated `rustdesk-host` entry point;
 - the RustDesk client connection path is blocked even if another internal caller reaches it;
 - approval is permanent-password-only; temporary passwords and click approval are disabled;
-- the connection manager has no GUI and rejects unauthenticated requests;
-- no tray or normal RustDesk main window is started.
+- the local main window is reduced to the host ID, password, status and host settings;
+- the outgoing connection panel is absent, while the incoming connection manager remains available.
 
 The host still makes outbound network connections to a RustDesk rendezvous/relay server. Those
 connections are required so other clients can find and reach it. "Incoming-only" means this
@@ -32,7 +32,7 @@ The resulting Fedora binary is `target/host-release/rustdesk-host`.
 
 The GitHub Actions workflow builds two downloadable artifacts:
 
-- `rustdesk-host-fedora43-x86_64`
+- `rustdesk-host-fedora43-x86_64` (executable plus `libsciter-gtk.so`)
 - `rustdesk-host-windows-x86` (32-bit Windows executable plus its 32-bit `sciter.dll`)
 
 Set `CONTAINER_ENGINE=docker` only when Docker is preferred. For a native build with RustDesk's
@@ -40,13 +40,14 @@ dependencies already installed:
 
 ```sh
 cargo build --locked --release --bin rustdesk-host --no-default-features \
-  --features host-only,use_dasp,linux-pkg-config
+  --features host-only,inline,use_dasp,linux-pkg-config
 ```
 
 ## Install on Linux
 
 ```sh
 sudo install -Dm755 target/host-release/rustdesk-host /opt/rustdesk-host/rustdesk-host
+sudo install -Dm755 target/host-release/libsciter-gtk.so /opt/rustdesk-host/libsciter-gtk.so
 sudo install -Dm644 packaging/rustdesk-host.service \
   /etc/systemd/system/rustdesk-host.service
 sudo systemctl daemon-reload
@@ -64,16 +65,17 @@ sudo /opt/rustdesk-host/rustdesk-host --option key 'SERVER_PUBLIC_KEY'
 sudo systemctl restart rustdesk-host
 ```
 
-RustDesk still needs a capturable graphical session. "UI-free" removes the local client UI; it
-does not create a virtual desktop on a machine without X11, Wayland or a supported DRM setup.
+Running `/opt/rustdesk-host/rustdesk-host` without arguments opens the compact host window.
+RustDesk still needs a capturable graphical session; the host UI does not create a virtual
+desktop on a machine without X11, Wayland or a supported DRM setup.
 
 Run `rustdesk-host --help` for the restricted command list.
 
 ## Install on Windows (32-bit build)
 
 Extract both files from the `rustdesk-host-windows-x86` artifact. Then run an elevated
-PowerShell. This installs the executable in RustDesk's expected path and creates only the
-Windows service, without a tray or desktop shortcut:
+PowerShell. This installs the executable in RustDesk's expected path and creates the Windows
+service. Starting `RustDesk.exe` normally opens the compact host window:
 
 ```powershell
 $programFiles = ${env:ProgramFiles(x86)}

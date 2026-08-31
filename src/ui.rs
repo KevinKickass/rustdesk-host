@@ -43,6 +43,14 @@ pub fn start(args: &mut [String]) {
     {
         let app_dir = std::env::var("APPDIR").unwrap_or("".to_string());
         let mut so_path = "/usr/share/rustdesk/libsciter-gtk.so".to_owned();
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(parent) = exe.parent() {
+                let bundled = parent.join("libsciter-gtk.so");
+                if bundled.exists() {
+                    so_path = bundled.to_string_lossy().into_owned();
+                }
+            }
+        }
         for (prefix, dir) in [
             ("", "/usr"),
             ("", "/app"),
@@ -52,7 +60,9 @@ pub fn start(args: &mut [String]) {
         .iter()
         {
             let path = format!("{prefix}{dir}/share/rustdesk/libsciter-gtk.so");
-            if std::path::Path::new(&path).exists() {
+            if so_path == "/usr/share/rustdesk/libsciter-gtk.so"
+                && std::path::Path::new(&path).exists()
+            {
                 so_path = path;
                 break;
             }

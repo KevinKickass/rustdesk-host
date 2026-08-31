@@ -68,8 +68,9 @@ jobs:
         run: |
           sed -i 's/branch = "dyn"/branch = "dyn_x86"/g' Cargo.toml
           cargo update -p sciter-rs --precise 674e07d3066ca9a92ced3816203ab6b652629d1e
+          python3 res/inline-sciter.py
           cargo build --locked --release --bin rustdesk-host \
-            --no-default-features --features host-only,use_dasp
+            --no-default-features --features host-only,inline,use_dasp
           mkdir -p Release
           cp target/release/rustdesk-host.exe Release/rustdesk-host-x86.exe
           curl -LJ -o Release/sciter.dll \
