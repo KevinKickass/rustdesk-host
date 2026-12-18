@@ -367,7 +367,7 @@ function updateTheme() {
     }
 }
 
-function showHostSettings(html) {
+function showHostSettings(html, initialPage = null) {
     var (sx, sy, sw, sh) = view.screenBox(#workarea, #rectw);
     view.dialog({
         caption: translate("Settings"),
@@ -376,7 +376,7 @@ function showHostSettings(html) {
         height: Integer.min(scaleIt(650), sh - 50),
         alignment: -5,
         parameters: {
-            handler: handler, logo: host_logo,
+            handler: handler, logo: host_logo, initialPage: initialPage,
             accountLogin: onAccountLogin, resetToken: reset_token,
             refresh: function() { updateTheme(); app.update(); },
         },
@@ -484,6 +484,8 @@ class MyIdMenu: Reactor.Component {
     }
 
     function showAbout() {
+        var html = incoming_only ? handler.get_host_settings() : "";
+        if (html) return showHostSettings(html, "About");
         var name = handler.get_app_name();
         msgbox("custom-nocancel-nook-hasclose", translate("About") + " " + name, "<div style='line-height: 2em'> \
             <div>Version: " + handler.get_version() + " \

@@ -48,6 +48,12 @@
         option:current, option:hover { color: color(accent); background: color(active); }
         #msgbox .caption, #msgbox #submit { color: white; }
         #msgbox #error { display: block !important; width: *; max-width: 440px !important; margin-bottom: 4px; }
+        #product { font-size: 17px; font-weight: bold; word-wrap: break-word; }
+        #update-status { margin-top: 12px; }
+        #install-update { margin-left: 8px; }
+        #releases { margin-top: 8px; }
+        #update-status.error { color: #e05b44; }
+        #update-status.ok { color: #269f65; }
         #brand { width: 80px; height: 64px; background-size: contain; background-repeat: no-repeat; background-position: center; }
         #overlay { position: absolute; size: *; background: black; opacity: 0.5; display: none; }
     </style>
@@ -69,7 +75,7 @@
         const locked = handler.is_disable_settings();
         var my_id = handler.get_id();
         var abLoading;
-        var current;
+        var current = params.initialPage;
         var pages = [];
         var inputs;
 
@@ -133,7 +139,6 @@
                     {!(is_win && handler.is_installed()) && !handler.is_option_fixed("video-save-directory") &&
                         <button .outline #folder>{translate("Change")}</button>}
                 </div>)}
-                {!handler.is_disable_installation() && card("Other", toggle("allow-auto-update", "Auto update", false))}
             </div>;
         }
 
@@ -193,20 +198,64 @@
             </div>)}</div>;
         }
 
+        function updateStatus(action = "") {
+            var info = JSON.parse(handler.host_update(action));
+            var status = $(#update-status);
+            if (!status) return;
+            var phase = info.phase;
+            var messages = {
+                idle: "No update check yet", checking: "Checking for updates...",
+                current: "This host is up to date", available: "New version available",
+                downloading: "Downloading and verifying update...",
+                restart: "Update installed. Restart the host and service to use it.",
+                permission: "The installation directory is not writable.",
+                unsupported: "No host package for this platform",
+                failed: "Update failed. Check the connection and release files."
+            };
+            var waiting = phase == "checking" || phase == "downloading";
+            var blocked = phase == "restart" || phase == "unsupported";
+            status.text = translate(messages[phase]) +
+                (info.latest && (phase == "available" || phase == "downloading") ? "  ·  " + info.latest : "");
+            status.attributes.toggleClass("error", phase == "failed" || phase == "permission");
+            status.attributes.toggleClass("ok", phase == "current" || phase == "restart");
+            $(#check-update).state.disabled = waiting || blocked;
+            $(#install-update).style#display = phase == "available" && !locked ? "inline-block" : "none";
+        }
+
         function about() {
-            return <div>{card("About", <div>
-                <div .line>
-                    <div #brand style={"background-image:url('" + params.logo + "')"} />
-                    <div><b>{handler.get_app_name()}</b><div .value>{translate("Version") + " " + handler.get_version()}</div></div>
+            var info = JSON.parse(handler.host_update(""));
+            var fingerprint = handler.get_fingerprint();
+            return <div>
+                <div .card>
+                    <div .line>
+                        <div #brand style={"background-image:url('" + params.logo + "')"} />
+                        <div style="width:*">
+                            <div #product>RustDesk Host · KevinKickass</div>
+                            <div .value>{translate("Version") + " " + info.version}</div>
+                            <button .link #repository>{info.repo}</button>
+                        </div>
+                    </div>
                 </div>
-                {handler.get_fingerprint() && <div .value>{translate("Fingerprint")}<br/>{handler.get_fingerprint()}</div>}
-                <div .line>
-                    <button .link #website>{translate("Website")}</button>
-                    <button .link #privacy>{translate("Privacy Statement")}</button>
-                </div>
-                <div .value>Copyright © 2026 Purslane Tech Pte. Ltd.</div>
-                <div .value>{handler.get_license()}</div>
-            </div>)}</div>;
+                {!handler.is_disable_installation() && card("Updates", <div>
+                    {!locked && toggle("allow-auto-update", "Auto update", false)}
+                    {!locked && <div .value>{translate("Check GitHub daily and install new host releases for the next start.")}</div>}
+                    <div #update-status .value />
+                    <div>
+                        <button .outline #check-update>{translate("Check for updates")}</button>
+                        <button .button #install-update>{translate("Install")}</button>
+                    </div>
+                    <button .link #releases>GitHub Releases</button>
+                </div>)}
+                {card("RustDesk", <div>
+                    <div .value>{translate("Version") + " " + handler.get_version() + "  ·  AGPL-3.0"}</div>
+                    {fingerprint && <div .value>{translate("Fingerprint")}<br/>{fingerprint}</div>}
+                    <div .value>Copyright © 2026 Purslane Tech Pte. Ltd.</div>
+                    <div .line>
+                        <button .link #upstream>rustdesk/rustdesk</button>
+                        <button .link #privacy>{translate("Privacy Statement")}</button>
+                    </div>
+                </div>)}
+            </div>;
         }
 
         function showPage(name) {
@@ -215,6 +264,7 @@
             for (var page in pages) {
                 if (page.name == name) $(#page).content(page.render());
             }
+            if (name == "About" && $(#update-status)) updateStatus();
             $(#page).scrollTo(0, 0);
         }
 
@@ -241,7 +291,11 @@
                 pages.push({name:"Account", render:account, icon:"M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2q0-5 8-5t8 5v2z"});
             pages.push({name:"About", render:about, icon:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v1"});
             renderSettings();
-            self.timer(1s, function() { check_if_overlay(); return true; });
+            self.timer(1s, function() {
+                check_if_overlay();
+                if (current == "About" && $(#update-status)) updateStatus();
+                return true;
+            });
         }
 
         function self.closing() {
@@ -301,7 +355,11 @@
         event click $(#proxy) { open_proxy_dialog(); }
         event click $(#login) { login(); }
         event click $(#logout) { logout(); }
-        event click $(#website) { handler.open_url("https://rustdesk.com"); }
+        event click $(#check-update) { updateStatus("check"); }
+        event click $(#install-update) { updateStatus("install"); }
+        event click $(#repository) { handler.open_url("https://github.com/" + JSON.parse(handler.host_update("")).repo); }
+        event click $(#releases) { handler.open_url("https://github.com/" + JSON.parse(handler.host_update("")).repo + "/releases"); }
+        event click $(#upstream) { handler.open_url("https://github.com/rustdesk/rustdesk"); }
         event click $(#privacy) { handler.open_url("https://rustdesk.com/privacy.html"); }
     </script>
 </head>

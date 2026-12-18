@@ -1,3 +1,5 @@
+pub(crate) mod update;
+
 fn initialize(log_name: &str) -> bool {
     if !crate::common::global_init() {
         eprintln!("Global initialization failed.");
@@ -63,6 +65,8 @@ fn run_server() -> i32 {
     if !initialize("server") {
         return 1;
     }
+    #[cfg(windows)]
+    update::start();
     crate::start_server(true, false);
     crate::common::global_clean();
     0
@@ -72,6 +76,8 @@ fn run_service() -> i32 {
     if !initialize("service") {
         return 1;
     }
+    #[cfg(target_os = "linux")]
+    update::start();
     crate::start_os_service();
     crate::common::global_clean();
     0

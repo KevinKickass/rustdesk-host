@@ -31,7 +31,7 @@ use_samplerate = ["samplerate", "libsamplerate-sys"]
 use_rubato = ["rubato"]
 use_dasp = ["dasp"]
 flutter = ["flutter_rust_bridge"]
-host-only = []
+host-only = ["dep:flate2", "dep:tar", "dep:zip", "dep:tempfile", "dep:fs2", "dep:same-file"]
 default = ["use_dasp"]
 hwcodec = ["scrap/hwcodec"]
 vram = ["scrap/vram"]
@@ -67,6 +67,12 @@ serde_repr = "0.1"
 cfg-if = "1.0"
 lazy_static = "1.4"
 sha2 = "0.10"
+fs2 = { version = "0.4", optional = true }
+same-file = { version = "1", optional = true }
+flate2 = { version = "1", optional = true }
+tar = { version = "0.4.46", default-features = false, optional = true }
+zip = { version = "0.6.6", default-features = false, features = ["deflate"], optional = true }
+tempfile = { version = "3", optional = true }
 repng = "0.2"
 zstd = "0.13"
 xxhash-rust = { version = "0.8", features = ["xxh3"] }

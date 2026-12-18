@@ -20,6 +20,16 @@ jobs:
           submodules: recursive
       - name: Build host-only binary
         run: CONTAINER_ENGINE=docker ./build-host.sh
+      - name: Test host policy and updater
+        run: |
+          docker run --rm --network=host \
+            -v "$PWD/target/cargo-home:/cargo" \
+            -v "$PWD/target/host-build-fedora:/output" \
+            rustdesk-host-fedora-builder bash -ec '
+              python3 res/inline-sciter.py
+              cargo test --locked --lib --no-default-features \
+                --features host-only,inline,use_dasp,linux-pkg-config host::
+            '
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: rustdesk-host-fedora43-x86_64

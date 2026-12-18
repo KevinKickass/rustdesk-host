@@ -52,6 +52,44 @@ up to 2048 × 2048 pixels and 2 MiB works well. If the file is absent or invalid
 the window shows the built-in RustDesk logo. The tray and executable icons
 are unchanged.
 
+## Host updates
+
+**Settings → About** shows the host release and the upstream RustDesk version.
+Use **Check for updates** to check [GitHub Releases](https://github.com/KevinKickass/rustdesk-host/releases)
+manually. **Auto update** uses the existing `allow-auto-update` option. Set it
+to `Y` for unattended hosts. The default is off.
+
+When enabled, the host checks on startup and daily while running. The installed
+Linux service or Windows server can update the installation even when the
+settings window is closed. A portable copy needs write access to its directory.
+Updates replace the host executable and bundled Sciter runtime after verifying
+the archive size and GitHub's SHA-256 digest. The updater leaves `logo.png`,
+configuration and service definitions in place. Running sessions continue.
+Restart the application and any installed service to activate the new files.
+
+### Publishing a compatible release
+
+Use the tag shown in **About**, in the form `vX.Y.Z-host.N`. The base version
+comes from `Cargo.toml`. Increment the host revision in `src/host/update.rs`
+before building each release on the same base. Publish both bundles as assets
+of the latest stable release in `KevinKickass/rustdesk-host`. Keep these names
+and place the files at the archive root.
+
+| Asset | Files |
+| --- | --- |
+| `rustdesk-host-fedora43-x86_64.tar.gz` | `rustdesk-host`, `libsciter-gtk.so`, optional `rustdesk-host.service` |
+| `rustdesk-host-windows-x86.zip` | `rustdesk-host-x86.exe`, `sciter.dll` |
+
+The updater ignores drafts, prereleases and older or equal versions. To verify
+the published bundles without launching them, run the following command on a
+Linux build machine.
+
+```sh
+cargo test --locked --lib --no-default-features \
+  --features host-only,inline,use_dasp,linux-pkg-config \
+  host::update::tests::verify_published_host_bundles -- --ignored --nocapture
+```
+
 ## Install on Linux
 
 ```sh

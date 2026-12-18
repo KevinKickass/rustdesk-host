@@ -112,6 +112,9 @@ pub fn start(args: &mut [String]) {
     }
     if args.is_empty() {
         std::thread::spawn(move || check_zombie());
+        #[cfg(feature = "host-only")]
+        crate::host::update::start();
+        #[cfg(not(feature = "host-only"))]
         crate::common::check_software_update();
         frame.event_handler(UI {});
         frame.sciter_handler(UIHostHandler {});
@@ -407,7 +410,7 @@ impl UI {
     }
 
     fn is_installed_lower_version(&self) -> bool {
-        is_installed_lower_version()
+        !cfg!(feature = "host-only") && is_installed_lower_version()
     }
 
     fn closing(&mut self, x: i32, y: i32, w: i32, h: i32) {
@@ -494,6 +497,13 @@ impl UI {
             log::warn!("Failed to load logo.png: {err}");
             get_icon()
         });
+        #[cfg(not(feature = "host-only"))]
+        String::new()
+    }
+
+    fn host_update(&self, _action: String) -> String {
+        #[cfg(feature = "host-only")]
+        return crate::host::update::ui(&_action);
         #[cfg(not(feature = "host-only"))]
         String::new()
     }
@@ -791,6 +801,7 @@ impl sciter::EventHandler for UI {
         fn get_icon();
         fn get_host_logo();
         fn get_host_settings();
+        fn host_update(String);
         fn install_me(String, String);
         fn is_installed();
         fn get_supported_privacy_mode_impls();
