@@ -40,14 +40,27 @@ fn run_service() -> i32 {
     0
 }
 
-fn run_ui() -> i32 {
-    let Some(mut args) = crate::core_main::core_main() else {
-        crate::common::global_clean();
-        return 0;
+fn run_core(admin_command: Option<&str>) -> i32 {
+    use crate::core_main::{core_main, CoreMainAction};
+
+    let status = match core_main() {
+        Some(CoreMainAction::StartUi(mut args)) => {
+            if let Some(command) = admin_command {
+                eprintln!("Command rejected in host-only mode: {command}");
+                2
+            } else {
+                crate::ui::start(&mut args);
+                0
+            }
+        }
+        Some(CoreMainAction::ExitFailure(err)) => {
+            eprintln!("Command failed: {err}");
+            1
+        }
+        None => 0,
     };
-    crate::ui::start(&mut args);
     crate::common::global_clean();
-    0
+    status
 }
 
 fn print_help() {
@@ -98,24 +111,14 @@ fn is_administrative_command(command: &str) -> bool {
 pub fn run() -> i32 {
     let command = std::env::args().nth(1);
     match command.as_deref() {
-        None => run_ui(),
+        None | Some("--cm") => run_core(None),
         Some("--server") => run_server(),
         Some("--service") => run_service(),
-        Some("--cm") => run_ui(),
         Some("--help" | "-h") => {
             print_help();
             0
         }
-        Some(command) if is_administrative_command(command) => {
-            let result = crate::core_main::core_main();
-            crate::common::global_clean();
-            if result.is_some() {
-                eprintln!("Command rejected in host-only mode: {command}");
-                2
-            } else {
-                0
-            }
-        }
+        Some(command) if is_administrative_command(command) => run_core(Some(command)),
         Some(command) => {
             eprintln!("Command rejected in host-only mode: {command}");
             2
