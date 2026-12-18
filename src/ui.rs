@@ -498,6 +498,14 @@ impl UI {
         String::new()
     }
 
+    fn get_host_settings(&self) -> String {
+        #[cfg(feature = "host-only")]
+        return include_str!("ui/host-settings.html")
+            .replace("@import url(common.css);", include_str!("ui/common.css"));
+        #[cfg(not(feature = "host-only"))]
+        String::new()
+    }
+
     fn remove_peer(&mut self, id: String) {
         PeerConfig::remove(&id);
     }
@@ -776,6 +784,7 @@ impl sciter::EventHandler for UI {
         fn recent_sessions_updated();
         fn get_icon();
         fn get_host_logo();
+        fn get_host_settings();
         fn install_me(String, String);
         fn is_installed();
         fn get_supported_privacy_mode_impls();

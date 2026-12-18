@@ -1,0 +1,82 @@
+<html window-resizable>
+<head>
+    <style>
+        @import url(common.css);
+        body { background: color(bg); }
+        #settings { size: *; overflow-y: auto; padding: 4px; }
+        .separator { height: 1px; background: color(border); margin: 4px 8px; }
+        .row { flow: horizontal; vertical-align: middle; }
+        button, .choice {
+            display: block; width: *; background: transparent; border: none;
+            text-align: left; color: color(text); padding: 5px 8px; cursor: pointer;
+            font: inherit; white-space: normal;
+        }
+        button:hover, button:focus, .choice:hover { background: color(menu-hover); }
+        .choice:focus { outline: 1px dotted color(border); }
+        button:disabled, .choice:disabled { opacity: 0.55; cursor: default; }
+        div.choice { behavior: button; height: min-content; position: relative; padding: 4px 26px 4px 28px; }
+        div.choice span.mark { position: absolute; left: 7px; top: 4px; }
+        div.choice span.arrow { position: absolute; right: 9px; top: 4px; }
+        div.choice span.label { display: block; width: *; }
+        div.choice span.off { text-decoration: line-through; color: red; }
+        button.edit { width: 28px; text-align: center; }
+        #nav { flow: horizontal; vertical-align: middle; border-bottom: 1px solid color(border); }
+        #back { width: max-content; padding: 8px; color: color(accent); }
+        #section { margin-left: 12px; font-weight: bold; }
+    </style>
+    <script type="text/tiscript">
+        include "sciter:reactor.tis";
+        var params = view.parameters;
+        var rows;
+        function showList(items, title = null) {
+            rows = items;
+            $(#nav).style#display = title ? "block" : "none";
+            $(#section).text = title || "";
+            var list = $(#settings);
+            list.content(<div>{items.map(function(item, i) {
+                if (item.separator) return <div .separator />;
+                return <div .row>
+                    <div .choice tabindex="0" row={i} disabled={item.disabled ? "true" : "false"}>
+                        <span .mark>{item.checked ? "✓" : ""}</span>
+                        <span class={item.off ? "label off" : "label"}>{item.label}</span>
+                        {item.children ? <span .arrow>›</span> : ""}
+                    </div>
+                    {item.edit ? <button .edit title={params.edit}>✎</button> : ""}
+                </div>;
+            })}</div>);
+            list.scrollTo(0, 0);
+            view.focus = title ? $(#back) : $(div.choice:not(:disabled));
+        }
+        function self.ready() {
+            self.attributes.toggleClass("darktheme", params.dark);
+            $(#back).text = "‹  " + params.back;
+            showList(params.rows);
+        }
+        function self.closing() {
+            // Release the focused controls before Sciter destroys the dialog.
+            $(#settings).html = "";
+            return true;
+        }
+        event keydown (evt) {
+            if (evt.keyCode != Event.VK_ESCAPE) return;
+            if ($(#section).text) showList(params.rows);
+            else view.close();
+            return true;
+        }
+        event click $(#back) { showList(params.rows); }
+        event click $(button.edit) { view.close(-1); }
+        event click $(div.choice) (evt, el) {
+            var item = rows[el.attributes["row"].toInteger()];
+            if (item.disabled) return;
+            self.timer(1ms, function() {
+                if (item.children) showList(item.children, item.label);
+                else view.close(item.action);
+            });
+        }
+    </script>
+</head>
+<body>
+    <div #nav><button #back /><span #section /></div>
+    <div #settings />
+</body>
+</html>

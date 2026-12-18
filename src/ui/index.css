@@ -385,18 +385,6 @@ div.trust-me > div:nth-child(5) {
     text-align: center;
 }
 
-menu.host-settings {
-    max-width: 350px;
-    max-height: 560px;
-    overflow-y: auto;
-}
-
-menu.host-settings > li {
-    padding-top: 3px;
-    padding-bottom: 3px;
-    white-space: normal;
-}
-
 div#myid, div#tags-label {
     position: relative;
 }

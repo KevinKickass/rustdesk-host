@@ -501,16 +501,57 @@ function updateTheme() {
     }
 }
 
-function popupSettings(anchor, menu) {
-    if (!incoming_only) {
-        anchor.popup(menu);
+// Keep the live menu and its handlers in this view. Only pass display data to the dialog.
+function settingsRows(menu, actions) {
+    var rows = [];
+    for (var i = 0; i < menu.length; ++i) {
+        var item = menu[i];
+        if (item.attributes.hasClass("separator")) {
+            rows.push({separator: true});
+            continue;
+        }
+        var label = "";
+        for (var node in item.nodes()) {
+            if (!(node instanceof Element)) label += node.text;
+        }
+        if (!label) continue;
+        var submenu = item.$(menu);
+        actions.push(item);
+        rows.push({
+            label: label, action: actions.length,
+            disabled: item.state.disabled,
+            checked: item.attributes.hasClass("selected"),
+            off: item.attributes.hasClass("line-through"),
+            edit: item == direct_server && item.$(span.link) != null,
+            children: submenu ? settingsRows(submenu, actions) : null,
+        });
+    }
+    return rows;
+}
+
+function showHostSettings(menu, html) {
+    var (sx, sy, sw, sh) = view.screenBox(#workarea, #rectw);
+    var actions = [];
+    var result = view.dialog({
+        caption: translate("Settings"),
+        html: html,
+        width: Integer.min(scaleIt(420), sw - 30),
+        height: Integer.min(scaleIt(720), sh - 50),
+        alignment: -5,
+        parameters: {
+            rows: settingsRows(menu, actions), dark: self.attributes.hasClass("darktheme"),
+            back: translate("Back"), edit: translate("Direct IP Access Settings"),
+        },
+    });
+    if (result == -1) {
+        editDirectAccessPort();
         return;
     }
-    var left = anchor.box(#left, #border, #view);
-    var height = $(body).box(#height, #border);
-    menu.attributes.toggleClass("host-settings", true);
-    // Keep the menu's right edge just left of the button, centered vertically in the window.
-    anchor.popup(menu, 6, left, (height / 2).toInteger());
+    if (typeof result != #integer || result < 1 || result > actions.length) return;
+    var target = actions[result - 1];
+    if (target.state.disabled) return;
+    if (target == direct_server || target instanceof ShareRdp) target.onClick();
+    else target.sendEvent("click");
 }
 
 class MyIdMenu: Reactor.Component {
@@ -577,7 +618,16 @@ class MyIdMenu: Reactor.Component {
         this.toggleMenuState();
         if (direct_server) direct_server.update();
         var menu = this.$(menu#config-options);
-        popupSettings(this.$(svg#menu), menu);
+        var html = incoming_only ? handler.get_host_settings() : "";
+        if (html) {
+            // Let Reactor finish refreshing the audio inputs and direct access item.
+            menu.post(function() {
+                if (menu.$(menu#audio-input)) audioInputMenu.toggleMenuState();
+                showHostSettings(menu, html);
+            });
+        } else {
+            this.$(svg#menu).popup(menu);
+        }
     }
 
     event click $(li#login) () {
@@ -1425,11 +1475,12 @@ function showAbout() {
 
 function showSettings() {
     if ($(#overlay).style#display == 'block') return;
+    if (incoming_only) return myIdMenu.showSettingMenu();
     var menu = myIdMenu.$(menu#config-options);
     var anchor = $(#open-settings);
     if (!anchor) anchor = myIdMenu.$(svg#menu);
     // show immediately at button, then update menu state asynchronously
-    popupSettings(anchor, menu);
+    anchor.popup(menu);
     self.timer(1ms, function() {
         audioInputMenu.update({ show: true });
         myIdMenu.toggleMenuState();
