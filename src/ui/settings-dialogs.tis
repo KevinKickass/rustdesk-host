@@ -176,6 +176,25 @@ function changeId() {
     }, msgbox_default_height, get_msgbox_width());
 }
 
+function setupTwoFactor(onChanged) {
+    var new2fa = handler.generate2fa();
+    var src = handler.generate_2fa_img_src(new2fa);
+    msgbox("custom-2fa-setting", translate('enable-2fa-title'),
+        <div .form .setup-2fa>
+            <div>{translate('enable-2fa-desc')}</div>
+            <img src={src} />
+            <div .code><input name='code' type='text' .outline-focus /></div>
+        </div>
+        , "", function(res=null) {
+        if (!res) return;
+        if (!res.code) return;
+        if (!handler.verify2fa(res.code)) {
+            return translate('wrong-2fa-code');
+        }
+        onChanged();
+    }, 400, get_msgbox_width());
+}
+
 function setPassword(onChanged) {
     var has_local_password = handler.is_local_permanent_password_set();
     var permanent_password_set = handler.is_permanent_password_set();

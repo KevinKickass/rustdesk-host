@@ -35,6 +35,9 @@
         #page button { font: inherit; }
         #page button[type=checkbox] { display: block; margin: 8px 0; white-space: normal; width: *; height: auto; text-align: left; }
         #page button[type=radio] { background: transparent; color: color(text); border: none; }
+        #credentials button { display: block; width: *; max-width: 320px; }
+        #msgbox .setup-2fa img { display: block; margin: *; }
+        #msgbox .setup-2fa .code input { width: *; }
         #page button.outline, #page button.button {
             padding: 6px 14px; height: auto; border-radius: 4px; white-space: normal; margin: 3px 0;
         }
@@ -146,6 +149,16 @@
 
         function security() {
             return <div>
+                {card("Password", <div #credentials>
+                    {!hidden("disable-change-permanent-password") && <div>
+                        <button .outline #password>{translate("Set permanent password")}</button>
+                        {handler.is_local_permanent_password_set() &&
+                            <button .outline #clear-password>{translate("Clear permanent password")}</button>}
+                    </div>}
+                    <button .outline #tfa disabled={handler.is_option_fixed("2fa") ? "true" : "false"}>
+                        {translate(handler.has_valid_2fa() ? "Disable two-factor authentication" : "enable-2fa-title")}
+                    </button>
+                </div>)}
                 {card("Permissions", <div>
                     {toggle("enable-keyboard", "Enable keyboard/mouse")}
                     {toggle("enable-clipboard", "Enable clipboard")}
@@ -159,8 +172,6 @@
                     {toggle("allow-remote-config-modification", "Enable remote configuration modification", false)}
                     {is_win && handler.is_installed() && <button|checkbox #rdp {handler.is_share_rdp() ? {checked:true} : {}}>{translate("Enable RDP session sharing")}</button>}
                 </div>)}
-                {!hidden("disable-change-permanent-password") && card("Password",
-                    <button .outline #password>{translate("Set permanent password")}</button>)}
                 {card("Security", <div>
                     {toggle("enable-lan-discovery", "Enable LAN discovery")}
                     <div .value>{translate("Only encrypted sessions are accepted. Direct IP access is disabled.")}</div>
@@ -353,7 +364,26 @@
             }
         }
         event click $(#rdp) (_, el) { handler.set_share_rdp(el.value); }
-        event click $(#password) { setPassword(params.refresh); }
+        function refreshCredentials() {
+            params.refresh();
+            showPage("Security");
+        }
+        event click $(#password) { setPassword(refreshCredentials); }
+        event click $(#clear-password) {
+            msgbox("custom", "Clear permanent password", "Clear the permanent password?", "", function(res) {
+                if (!res) return;
+                handler.set_permanent_password("");
+                refreshCredentials();
+            });
+        }
+        event click $(#tfa) {
+            if (!handler.has_valid_2fa()) return setupTwoFactor(refreshCredentials);
+            msgbox("custom", "Disable two-factor authentication", "cancel-2fa-confirm-tip", "", function(res) {
+                if (!res) return;
+                handler.set_option("2fa", "");
+                refreshCredentials();
+            });
+        }
         event click $(#whitelist) { open_whitelist_dialog(); }
         event click $(#change-id) { changeId(); }
         event click $(#server) { open_custom_server_dialog(function() { showPage("Network"); }); }

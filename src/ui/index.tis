@@ -10,6 +10,7 @@ const incoming_only_dialog_width = 400;
 
 const outgoing_only = handler.is_outgoing_only();
 const incoming_only = handler.is_incoming_only();
+const host_settings = incoming_only ? handler.get_host_settings() : "";
 const host_logo = incoming_only ? handler.get_host_logo() : "";
 const disable_installation = handler.is_disable_installation();
 const disable_account = handler.is_disable_account();
@@ -443,8 +444,7 @@ class MyIdMenu: Reactor.Component {
     }
 
     function showSettingMenu() {
-        var html = incoming_only ? handler.get_host_settings() : "";
-        if (html) return showHostSettings(html);
+        if (host_settings) return showHostSettings(host_settings);
         audioInputMenu.update({ show: true });
         this.toggleMenuState();
         if (direct_server) direct_server.update();
@@ -484,8 +484,7 @@ class MyIdMenu: Reactor.Component {
     }
 
     function showAbout() {
-        var html = incoming_only ? handler.get_host_settings() : "";
-        if (html) return showHostSettings(html, "About");
+        if (host_settings) return showHostSettings(host_settings, "About");
         var name = handler.get_app_name();
         msgbox("custom-nocancel-nook-hasclose", translate("About") + " " + name, "<div style='line-height: 2em'> \
             <div>Version: " + handler.get_version() + " \
@@ -906,6 +905,18 @@ class PasswordArea: Reactor.Component {
     }
 
     function render() {
+        if (host_settings) {
+            var canEdit = !disable_settings && handler.get_builtin_option("hide-security-settings") != "Y";
+            return <div .your-desktop>
+                <div>{translate("Permanent password")}</div>
+                <div .password style="flow:horizontal">
+                    <div .eye-area style="width:*">
+                        <input|text readonly value={handler.is_permanent_password_set() ? "••••••••" : "-"} />
+                    </div>
+                    {canEdit && svg_edit}
+                </div>
+            </div>;
+        }
         var me = this;
         self.timer(1ms, function() { me.toggleMenuState() });
         return 
@@ -977,6 +988,11 @@ class PasswordArea: Reactor.Component {
     }
 
     event click $(svg#edit) (_, me) {
+        if (host_settings) {
+            showHostSettings(host_settings, "Security");
+            this.update();
+            return true;
+        }
         var approve_mode= handler.get_option('approve-mode');
         var show_password = approve_mode != 'click';
         if(show_password && temporaryPasswordLengthMenu) temporaryPasswordLengthMenu.update({show: true });
@@ -1022,22 +1038,7 @@ class PasswordArea: Reactor.Component {
             handler.set_option('2fa', '');
             me.update();
         } else {
-            var new2fa = handler.generate2fa();
-            var src = handler.generate_2fa_img_src(new2fa);
-            msgbox("custom-2fa-setting", translate('enable-2fa-title'),
-                <div .form>
-                    <div>{translate('enable-2fa-desc')}</div>
-                    <img src={src} />
-                    <div .code><input name='code' type='text' .outline-focus /></div>
-                </div>
-                , "", function(res=null) {
-                if (!res) return;
-                if (!res.code) return;
-                if (!handler.verify2fa(res.code)) {
-                    return translate('wrong-2fa-code');
-                }
-                me.update();
-            }, 400, get_msgbox_width());
+            setupTwoFactor(function() { me.update(); });
         }
     }
 }
