@@ -30,8 +30,13 @@ git submodule update --init --recursive
 
 The resulting Fedora binary is `target/host-release/rustdesk-host`.
 
-The GitHub Actions workflow builds two downloadable artifacts:
+The **host-only build** workflow runs on pushes to master, every pushed tag,
+pull requests and manual dispatch. Download the artifacts from the Actions run.
+This workflow builds packages without publishing a release. Their version comes
+from the host source. For releases, match the tag shown in **About**.
 
+- `rustdesk-host-windows-x86-msi` (Windows installer)
+- `rustdesk-host-linux-x86_64-packages` (DEB and RPM)
 - `rustdesk-host-fedora43-x86_64` (executable plus `libsciter-gtk.so`)
 - `rustdesk-host-windows-x86` (32-bit Windows executable plus its 32-bit `sciter.dll`)
 
@@ -92,33 +97,67 @@ cargo test --locked --lib --no-default-features \
 
 ## Install on Linux
 
+Download and extract the Linux packages artifact. Use the command for your
+distribution from the directory containing the extracted files.
+
 ```sh
-sudo install -Dm755 target/host-release/rustdesk-host /opt/rustdesk-host/rustdesk-host
-sudo install -Dm755 target/host-release/libsciter-gtk.so /opt/rustdesk-host/libsciter-gtk.so
+# Debian 13 (amd64)
+sudo apt install ./rustdesk-host_*_amd64.deb
+
+# Fedora 43 (x86_64)
+sudo dnf install ./rustdesk-host-*.x86_64.rpm
+```
+
+Both packages install under `/usr/lib/rustdesk-host`, add a desktop launcher
+and enable and start `rustdesk-host.service` on first installation.
+Open **RustDesk Host** to set a permanent password. Package upgrades leave
+active sessions running. Restart the service when ready to use the new version.
+
+To build both packages locally after `./build-host.sh`, run
+`python3 packaging/build-packages.py linux` with Python 3.11+, rpmbuild and
+dpkg-deb. Find the results in `target/host-packages/`.
+
+When migrating a manual installation from `/opt/rustdesk-host`, first stop the
+old service and remove the old unit at `/etc/systemd/system/rustdesk-host.service`
+so it cannot override the packaged unit. Copy any custom logo to the new directory.
+
+### Manual Linux installation
+
+```sh
+sudo install -Dm755 target/host-release/rustdesk-host /usr/lib/rustdesk-host/rustdesk-host
+sudo install -Dm755 target/host-release/libsciter-gtk.so /usr/lib/rustdesk-host/libsciter-gtk.so
 sudo install -Dm644 packaging/rustdesk-host.service \
   /etc/systemd/system/rustdesk-host.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now rustdesk-host
-sudo /opt/rustdesk-host/rustdesk-host --password 'choose-a-long-password'
-sudo /opt/rustdesk-host/rustdesk-host --get-id
+sudo /usr/lib/rustdesk-host/rustdesk-host --password 'choose-a-long-password'
+sudo /usr/lib/rustdesk-host/rustdesk-host --get-id
 ```
 
 For a self-hosted RustDesk server, configure its address and public key after starting the
 service:
 
 ```sh
-sudo /opt/rustdesk-host/rustdesk-host --option custom-rendezvous-server rustdesk.example.com
-sudo /opt/rustdesk-host/rustdesk-host --option key 'SERVER_PUBLIC_KEY'
+sudo /usr/lib/rustdesk-host/rustdesk-host --option custom-rendezvous-server rustdesk.example.com
+sudo /usr/lib/rustdesk-host/rustdesk-host --option key 'SERVER_PUBLIC_KEY'
 sudo systemctl restart rustdesk-host
 ```
 
-Running `/opt/rustdesk-host/rustdesk-host` without arguments opens the compact host window.
+Running `/usr/lib/rustdesk-host/rustdesk-host` without arguments opens the compact host window.
 RustDesk still needs a capturable graphical session; the host UI does not create a virtual
 desktop on a machine without X11, Wayland or a supported DRM setup.
 
 Run `rustdesk-host --help` for the restricted command list.
 
 ## Install on Windows (32-bit build)
+
+Run the MSI from the Windows installer artifact. It installs `RustDesk.exe`
+and `sciter.dll` in the 32-bit Program Files directory under **RustDesk Host**,
+starts the `RustDesk` service and adds a Start menu shortcut. Open that shortcut
+to set a permanent password. Uninstall through Windows Settings → Apps.
+Remove any existing RustDesk installation first. Both use the same service name.
+
+### Manual Windows installation
 
 Extract both files from the `rustdesk-host-windows-x86` artifact. Then run an elevated
 PowerShell. This installs the executable in RustDesk's expected path and creates the Windows
@@ -140,9 +179,6 @@ Start-Service RustDesk
 & $exe --password 'choose-a-long-password'
 & $exe --get-id
 ```
-
-If the normal RustDesk client is already installed, remove or stop it first because it uses the
-same service name and configuration.
 
 ## Upstream RustDesk README
 

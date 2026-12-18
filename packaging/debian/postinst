@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+    if [ -z "${2:-}" ]; then
+        deb-systemd-helper enable rustdesk-host.service >/dev/null
+    fi
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        if [ -z "${2:-}" ]; then
+            deb-systemd-invoke start rustdesk-host.service
+        fi
+    fi
+fi

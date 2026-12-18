@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="RustDesk Host" Manufacturer="KevinKickass"
+           Version="$(var.Version)" Language="1033"
+           UpgradeCode="44E70ED2-59FC-4C5F-AB4C-CBA6A060EDC7">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine"
+             Description="RustDesk Host $(var.HostTag) — incoming remote access" />
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer RustDesk Host installer is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="Host.ico" SourceFile="res\icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Host.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/KevinKickass/rustdesk-host" />
+    <Property Id="EXISTINGSERVICE">
+      <RegistrySearch Id="RustDeskService" Root="HKLM"
+                      Key="SYSTEM\CurrentControlSet\Services\RustDesk" Name="ImagePath" Type="raw" />
+    </Property>
+    <Condition Message="A RustDesk service already exists. Remove the other installation before installing RustDesk Host.">
+      Installed OR WIX_UPGRADE_DETECTED OR NOT EXISTINGSERVICE
+    </Condition>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFilesFolder">
+        <Directory Id="INSTALLFOLDER" Name="RustDesk Host">
+          <Component Id="Host" Guid="40129566-090D-4D47-AAA1-DD9AA93FC91B">
+            <File Id="HostExe" Source="Release\rustdesk-host-x86.exe" Name="RustDesk.exe" KeyPath="yes" />
+            <RegistryValue Root="HKLM" Key="Software\RustDesk\InstallState\RustDesk"
+                           Name="InstallLocation" Type="string" Value="[INSTALLFOLDER]" />
+            <ServiceInstall Id="HostService" Name="RustDesk" DisplayName="RustDesk Host"
+                            Description="Incoming RustDesk remote access" Type="ownProcess"
+                            Start="auto" ErrorControl="normal" Vital="yes" Arguments="--service" />
+            <ServiceControl Id="HostControl" Name="RustDesk" Start="install" Stop="both"
+                            Remove="uninstall" Wait="yes" />
+            <Shortcut Id="HostMenu" Directory="ProgramMenuFolder" Name="RustDesk Host"
+                      Advertise="yes" WorkingDirectory="INSTALLFOLDER" Icon="Host.ico" />
+            <RemoveFile Id="OldHost" Name="RustDesk.exe.previous" On="uninstall" />
+            <RemoveFile Id="OldRuntime" Name="sciter.dll.previous" On="uninstall" />
+            <RemoveFile Id="UpdateLock" Name=".rustdesk-host-update.lock" On="uninstall" />
+          </Component>
+          <Component Id="Runtime" Guid="109ADB10-1400-4F85-81D9-9D67E9188672">
+            <File Id="Sciter" Source="Release\sciter.dll" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+    <Feature Id="HostFeature" Title="RustDesk Host" Level="1">
+      <ComponentRef Id="Host" />
+      <ComponentRef Id="Runtime" />
+    </Feature>
+    <UIRef Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.License)" />
+  </Product>
+</Wix>

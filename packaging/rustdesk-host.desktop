@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=RustDesk Host
+Comment=Configure incoming remote access
+Comment[de]=Eingehenden Fernzugriff konfigurieren
+Exec=/usr/lib/rustdesk-host/rustdesk-host
+Icon=rustdesk-host
+Terminal=false
+Categories=Network;RemoteAccess;
