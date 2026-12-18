@@ -1,0 +1,412 @@
+// These forms run in the document that owns the controls and their validation.
+function getUserName() {
+    try {
+        return JSON.parse(handler.get_local_option("user_info")).name;
+    } catch(e) {}
+    return '';
+}
+
+function getAccountLabelWithHandle() {
+    try {
+        var user = JSON.parse(handler.get_local_option("user_info"));
+        var username = (user.name || '').trim();
+        if (!username) {
+            return '';
+        }
+        var displayName = (user.display_name || '').trim();
+        if (!displayName || displayName == username) {
+            return username;
+        }
+        return displayName + " (@" + username + ")";
+    } catch(e) {}
+    return '';
+}
+
+// Shared dialog functions
+function open_custom_server_dialog(onChanged = null) {
+    var configOptions = handler.get_options();
+    var old_relay = configOptions["relay-server"] || "";
+    var old_api = configOptions["api-server"] || "";
+    var old_id = configOptions["custom-rendezvous-server"] || "";
+    var old_key = configOptions["key"] || "";
+    msgbox("custom-server", "ID/Relay Server", <div .form .set-password>
+            <div><span>{translate("ID Server")}:</span><input|text .outline-focus name="id" value={old_id} /></div>
+            <div><span>{translate("Relay Server")}:</span><input|text name="relay" value={old_relay} /></div>
+            <div><span>{translate("API Server")}:</span><input|text name="api" value={old_api} /></div>
+            <div><span>{translate("Key")}:</span><input|text name="key" value={old_key} /></div>
+            </div>, "", function(res=null) {
+                if (!res) return;
+                var id = (res.id || "").trim();
+                var relay = (res.relay || "").trim();
+                var api = (res.api || "").trim().toLowerCase();
+                var key = (res.key || "").trim();
+                if (id == old_id && relay == old_relay && key == old_key && api == old_api) return;
+                if (id) {
+                    var err = handler.test_if_valid_server(id, true);
+                    if (err) return translate("ID Server") + ": " + err;
+                }
+                if (relay) {
+                    var err = handler.test_if_valid_server(relay, true);
+                    if (err) return translate("Relay Server") + ": " + err;
+                }
+                if (api) {
+                    if (0 != api.indexOf("https://") && 0 != api.indexOf("http://")) {
+                        return translate("API Server") + ": " + translate("invalid_http");
+                    }
+                }
+                configOptions["custom-rendezvous-server"] = id;
+                configOptions["relay-server"] = relay;
+                configOptions["api-server"] = api;
+                configOptions["key"] = key;
+                handler.set_options(configOptions);
+                if (onChanged) onChanged();
+            }, 260, get_msgbox_width());
+}
+
+function open_whitelist_dialog() {
+    var is_opt_fixed = handler.is_option_fixed("whitelist");
+    var v = handler.get_option("whitelist");
+    var old_value = v == default_option_whitelist ? '' : v.split(",").join("\n");
+    var type_str = is_opt_fixed ? "custom-whitelist-nook" : "custom-whitelist";
+    var readonly_attr = is_opt_fixed ? " readonly=\"readonly\"" : "";
+    var grey_class = is_opt_fixed ? " class=\"grey-text\"" : "";
+    msgbox(type_str, translate("IP Whitelisting"), "<div .form> \
+            <div" + grey_class + ">" + translate("whitelist_sep") + "</div> \
+            <textarea .outline-focus spellcheck=\"false\" name=\"text\" novalue=\"0.0.0.0\"" + readonly_attr + grey_class + " style=\"overflow: scroll-indicator; width:*; height: 140px; font-size: 1.2em; padding: 0.5em;\">" + old_value + "</textarea>\
+            </div> \
+            ", "", function(res=null) {
+                if (!res) return;
+                var value = (res.text || "").trim();
+                if (value) {
+                    var values = value.split(/[\s,;\n]+/g);
+                    for (var ip in values) {
+                        if (!ip.match(/^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]?|0)\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]?|0)\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]?|0)\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]?|0)(\/([1-9]|[1-2][0-9]|3[0-2])){0,1}$/)
+                            && !ip.match(/^(((?:[0-9A-Fa-f]{1,4}))*((?::[0-9A-Fa-f]{1,4}))*::((?:[0-9A-Fa-f]{1,4}))*((?::[0-9A-Fa-f]{1,4}))*|((?:[0-9A-Fa-f]{1,4}))((?::[0-9A-Fa-f]{1,4})){7})(\/([1-9]|[1-9][0-9]|1[0-1][0-9]|12[0-8])){0,1}$/)) {
+                            return translate("Invalid IP") + ": " + ip;
+                        }
+                    }
+                    value = values.join("\n");
+                }
+                if (value == old_value) return;
+                if (!value) value = default_option_whitelist;
+                handler.set_option("whitelist", value.replace("\n", ","));
+            }, 300, get_msgbox_width());
+}
+
+function open_proxy_dialog() {
+    var is_opt_fixed = handler.is_option_fixed("proxy-url");
+    var socks5 = handler.get_socks() || {};
+    var old_proxy = socks5[0] || "";
+    var old_username = socks5[1] || "";
+    var old_password = socks5[2] || "";
+    var type_str = is_opt_fixed ? "custom-server-nook" : "custom-server";
+    var greyStyle = is_opt_fixed ? grey_text_style : "";
+    msgbox(type_str, "Socks5/Http(s) Proxy", <div .form .set-password>
+            <div><span style={greyStyle}>{translate("Server")}:</span><input|text .outline-focus style={greyStyle} name='proxy' value={old_proxy} disabled={ is_opt_fixed ? "true" : "false" } /></div>
+            <div><span style={greyStyle}>{translate("Username")}:</span><input|text style={greyStyle} name='username' value={old_username} disabled={ is_opt_fixed ? "true" : "false" } /></div>
+            <div><span style={greyStyle}>{translate("Password")}:</span>{ is_opt_fixed ? <input|password style={grey_text_style} name='password' value={old_password} disabled="true" /> : <PasswordComponent value={old_password} /> }</div>
+            </div>
+            , "", function(res=null) {
+                if (!res) return;
+                var proxy = (res.proxy || "").trim();
+                var username = (res.username || "").trim();
+                var password = (res.password || "").trim();
+                if (proxy == old_proxy && username == old_username && password == old_password) return;
+                if (proxy) {
+                    var domain_port = proxy;
+                    var protocol_index = domain_port.indexOf('://');
+                    if (protocol_index !== -1) {
+                        domain_port = domain_port.substring(protocol_index + 3);
+                    }
+                    var err = handler.test_if_valid_server(domain_port, false);
+                    if (err) return translate("Server") + ": " + err;
+                }
+                handler.set_socks(proxy, username, password);
+            }, 240, get_msgbox_width());
+}
+
+function editDirectAccessPort() {
+    var is_opt_fixed = handler.is_option_fixed("direct-access-port");
+    var p0 = handler.get_option('direct-access-port');
+    var greyStyle = is_opt_fixed ? grey_text_style : "";
+    var port = p0 ? <input|text style={greyStyle} name='port' value={p0} disabled={is_opt_fixed ? "true" : "false"} /> :
+                    <input|text style={greyStyle} name='port' novalue={21118} disabled={is_opt_fixed ? "true" : "false"} />;
+    var type_str = is_opt_fixed ? "custom-direct-access-port-nook" : "custom-direct-access-port";
+    msgbox(type_str, translate('Direct IP Access'), <div .form .set-password>
+            <div><span style={"width: 60px;" + greyStyle}>{translate('Port')}:</span>{port}</div>
+        </div>, "", function(res=null) {
+        if (!res) return;
+        var p = (res.port || '').trim();
+        if (p) {
+            if (!p.match(/^[0-9]+$/)) return translate("Invalid port");
+            p = p.toInteger();
+            if (!(p > 0 && p <= 65535)) {
+                return translate("Invalid port");
+            }
+            p = p + '';
+        }
+        if (p != p0) handler.set_option('direct-access-port', p);
+      }, msgbox_default_height, get_msgbox_width());
+}
+
+function changeId() {
+    var id_label_width = incoming_only ? "50px" : "100px";
+    var input_width = incoming_only ? (incoming_only_width - 20) + "px" : "250px";
+    msgbox("custom-id", translate("Change ID"), "<div .form .set-password> \
+    <div>" + translate('id_change_tip') + " </div> \
+    <div><span style='width: " + id_label_width + "; display:inline-block'>ID: </span><input|text .outline-focus style='width: " + input_width + "' name='id' /></div> \
+    </div> \
+    ", "", function(res=null, show_progress) {
+        if (!res) return;
+        show_progress();
+        var id = (res.id || "").trim();
+        if (!id) return;
+        if (id == my_id) return;
+        handler.change_id(id);
+        function check_status() {
+            var status = handler.get_async_job_status();
+            if (status == " ") self.timer(0.1s, check_status);
+            else {
+                if (status) show_progress(false, translate(status));
+                else show_progress(-1);
+            }
+        }
+        check_status();
+        return " ";
+    }, msgbox_default_height, get_msgbox_width());
+}
+
+function setPassword(onChanged) {
+    var has_local_password = handler.is_local_permanent_password_set();
+    var permanent_password_set = handler.is_permanent_password_set();
+    var password_hidden_tip = translate('password-hidden-tip');
+    var preset_password_tip = translate('preset-password-in-use-tip');
+    var password_tip = "";
+    if (has_local_password) {
+        password_tip = "<div style='margin-top:0.5em; color:#e5a43a;'><span style='font-weight:bold;'>[!]</span> " + password_hidden_tip + "</div>";
+    } else if (permanent_password_set) {
+        password_tip = "<div style='margin-top:0.5em; color:#e5a43a;'><span style='font-weight:bold;'>[!]</span> " + preset_password_tip + "</div>";
+    }
+    msgbox("custom-password", translate("Set Password"), "<div .form .set-password> \
+        <div><span>" + translate('Password') + ":</span><input|password(password) .outline-focus /></div> \
+        <div><span>" + translate('Confirmation') + ":</span><input|password(confirmation) /></div> \
+        " + password_tip + " \
+    </div> \
+    ", "", function(res=null) {
+        if (!res) return;
+        var p0 = (res.password || "").trim();
+        var p1 = (res.confirmation || "").trim();
+        if (p0.length == 0 && p1.length == 0) {
+            return " ";
+        }
+        if (p0.length < 6 && p0.length != 0) {
+            return translate("Too short, at least 6 characters.");
+        }
+        if (p0 != p1) {
+            return translate("The confirmation is not identical.");
+        }
+        handler.set_permanent_password(p0);
+        onChanged();
+    }, msgbox_default_height, get_msgbox_width());
+    self.timer(30ms, function() {
+        updateSetPasswordSubmitState();
+    });
+}
+
+function updateSetPasswordSubmitState() {
+    var dialog = $(#msgbox);
+    if (!dialog) return;
+    var password = dialog.$(input[name='password']);
+    var confirmation = dialog.$(input[name='confirmation']);
+    var submit = dialog.$(button#submit);
+    if (!password || !confirmation || !submit) return;
+    var can_submit = (password.value || "").trim().length > 0 ||
+        (confirmation.value || "").trim().length > 0;
+    submit.state.disabled = !can_submit;
+}
+
+event keyup $(#msgbox input[name='password']) {
+    updateSetPasswordSubmitState();
+}
+
+event keyup $(#msgbox input[name='confirmation']) {
+    updateSetPasswordSubmitState();
+}
+
+event change $(#msgbox input[name='password']) {
+    updateSetPasswordSubmitState();
+}
+
+event change $(#msgbox input[name='confirmation']) {
+    updateSetPasswordSubmitState();
+}
+
+var enter = false;
+function self.onMouse(evt) {
+    switch(evt.type) {
+    case Event.MOUSE_ENTER:
+        enter = true;
+        check_if_overlay();
+        break;
+    case Event.MOUSE_LEAVE:
+        $(#overlay).style#display = 'none';
+        enter = false;
+        break;
+    }
+}
+
+function check_if_overlay() {
+    var enabled;
+    var is_enabled_by_control_permissions = handler.is_remote_modify_enabled_by_control_permissions();
+    if (is_enabled_by_control_permissions == "true") {
+        enabled = true;
+    } else if (is_enabled_by_control_permissions == "false") {
+        enabled = false;
+    } else {
+        enabled = handler.get_option('allow-remote-config-modification') == 'Y';
+    }
+    if (!enabled) {
+        var time0 = getTime();
+        handler.check_mouse_time();
+        self.timer(120ms, function() {
+            if (!enter) return;
+            var d = time0 - handler.get_mouse_time();
+            if (d < 120) $(#overlay).style#display = 'block';
+        });
+    }
+}
+
+function set_local_user_info(user) {
+    var user_info = {name: user.name};
+    if (user.display_name) {
+        user_info.display_name = user.display_name;
+    }
+    if (user.avatar) {
+        user_info.avatar = user.avatar;
+    }
+    if (user.status) {
+        user_info.status = user.status;
+    }
+    handler.set_local_option("user_info", JSON.stringify(user_info));
+}
+
+function login() {
+    var name0 = getUserName();
+    var pass0 = '';
+    msgbox("custom-login", translate('Login'), <div .form .set-password>
+            <div><span>{translate('Username')}:</span><input|text name="username" value={name0} .outline-focus /></div>
+            <div><span>{translate('Password')}:</span><PasswordComponent value={pass0} /></div>
+        </div>, "", function(res=null, show_progress) {
+        if (!res) return;
+        show_progress();
+        var name = (res.username || '').trim();
+        if (!name) {
+            show_progress(false, translate("Username missed"));
+            return " ";
+        }
+        var pass = (res.password || '').trim();
+        if (!pass) {
+            show_progress(false, translate("Password missed"));
+            return " ";
+        }
+        abLoading = true;
+        var url = handler.get_api_server();
+        httpRequest(url + "/api/login", #post, {username: name, password: pass, id: my_id, uuid: handler.get_uuid(), type: 'account', deviceInfo: getDeviceInfo()}, function(data) {
+            if (data.error) {
+                abLoading = false;
+                var err = translate(data.error);
+                show_progress(false, err);
+                return;
+            }
+            if (data.type == 'email_check') {
+                abLoading = false;
+                show_progress(-1);
+                on_2fa_check(data);
+                return;
+            }
+            handler.set_local_option("access_token", data.access_token);
+            set_local_user_info(data.user);
+            show_progress(-1);
+            onAccountLogin();
+        }, function(err, status) {
+            abLoading = false;
+            err = translate(err);
+            if (url.indexOf('rustdesk') < 0) err = url + ', ' + err;
+            show_progress(false, err);
+        });
+        return " ";
+      }, msgbox_default_height, get_msgbox_width());
+}
+
+function on_2fa_check(last_msg) {
+    const isEmailCheck = !last_msg.tfa_type || last_msg.tfa_type == 'email_check';
+    const secret = last_msg.secret;
+    const emailHint = last_msg.user.email;
+
+    msgbox("custom-2fa-verification-code", translate('Verification code'), <div .form .set-password>
+            { isEmailCheck && <div><span>{translate('Email')}:</span><span>{emailHint}</span></div> }
+            <div><span>{translate(isEmailCheck ? 'Verification code' : '2FA code')}:</span><input|text name="verification_code" .outline-focus /></div>
+            { isEmailCheck && <div style="font-size:0.9em; margin-bottom:1em;">{translate('verification_tip')}</div> }
+        </div>, "",
+        function(res=null, show_progress) {
+            if (!res) return;
+            show_progress();
+            var code = (res.verification_code || '').trim();
+            if (!code || code.length < 6) {
+                show_progress(false, translate("Too short, at least 6 characters."));
+                return " ";
+            }
+            abLoading = true;
+            var url = handler.get_api_server();
+            const loginData = {
+                username: last_msg.user.name,
+                id: my_id,
+                uuid: handler.get_uuid(),
+                type: 'email_code',
+                verificationCode: code,
+                tfaCode: isEmailCheck ? '' : code,
+                secret: secret,
+                deviceInfo: getDeviceInfo()
+            };
+            httpRequest(url + "/api/login", #post, loginData,
+                function(data) {
+                    if (data.error) {
+                        abLoading = false;
+                        show_progress(false, data.error);
+                        return;
+                    }
+                    handler.set_local_option("access_token", data.access_token);
+                    set_local_user_info(data.user);
+                    show_progress(-1);
+                    onAccountLogin();
+                },
+                function(err, status) {
+                    abLoading = false;
+                    err = translate(err);
+                    if (url.indexOf('rustdesk') < 0) err = url + ', ' + err;
+                    show_progress(false, err);
+                }
+            );
+            return " ";
+        },
+        msgbox_default_height,
+        get_msgbox_width()
+    );
+}
+
+function logout() {
+    var url = handler.get_api_server();
+    httpRequest(url + "/api/logout", #post, {id: my_id, uuid: handler.get_uuid()}, function(data) {
+    }, function(err, status) {
+        msgbox("custom-error", translate('Error'), err);
+    }, getHttpHeaders());
+    reset_token();
+}
+
+function getHttpHeaders() {
+    return "Authorization: Bearer " + handler.get_local_option("access_token");
+}
+
+function getDeviceInfo() {
+    return JSON.parse(handler.get_login_device_info());
+}

@@ -501,7 +501,13 @@ impl UI {
     fn get_host_settings(&self) -> String {
         #[cfg(feature = "host-only")]
         return include_str!("ui/host-settings.html")
-            .replace("@import url(common.css);", include_str!("ui/common.css"));
+            .replace("@import url(common.css);", include_str!("ui/common.css"))
+            .replace(r#"include "common.tis";"#, include_str!("ui/common.tis"))
+            .replace(r#"include "msgbox.tis";"#, include_str!("ui/msgbox.tis"))
+            .replace(
+                r#"include "settings-dialogs.tis";"#,
+                include_str!("ui/settings-dialogs.tis"),
+            );
         #[cfg(not(feature = "host-only"))]
         String::new()
     }
