@@ -501,6 +501,18 @@ function updateTheme() {
     }
 }
 
+function popupSettings(anchor, menu) {
+    if (!incoming_only) {
+        anchor.popup(menu);
+        return;
+    }
+    var left = anchor.box(#left, #border, #view);
+    var height = $(body).box(#height, #border);
+    menu.attributes.toggleClass("host-settings", true);
+    // Keep the menu's right edge just left of the button, centered vertically in the window.
+    anchor.popup(menu, 6, left, (height / 2).toInteger());
+}
+
 class MyIdMenu: Reactor.Component {
     function this() {
         myIdMenu = this;
@@ -565,7 +577,7 @@ class MyIdMenu: Reactor.Component {
         this.toggleMenuState();
         if (direct_server) direct_server.update();
         var menu = this.$(menu#config-options);
-        this.$(svg#menu).popup(menu);
+        popupSettings(this.$(svg#menu), menu);
     }
 
     event click $(li#login) () {
@@ -1417,7 +1429,7 @@ function showSettings() {
     var anchor = $(#open-settings);
     if (!anchor) anchor = myIdMenu.$(svg#menu);
     // show immediately at button, then update menu state asynchronously
-    anchor.popup(menu);
+    popupSettings(anchor, menu);
     self.timer(1ms, function() {
         audioInputMenu.update({ show: true });
         myIdMenu.toggleMenuState();
