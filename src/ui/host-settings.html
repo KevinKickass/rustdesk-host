@@ -88,11 +88,11 @@
             return <div .card><div .title>{translate(title)}</div>{controls}</div>;
         }
 
-        function toggle(key, label, defaultOn = true, invert = false) {
+        function toggle(key, label, defaultOn = true, invert = false, disabled = false) {
             var value = handler.get_option(key);
             var active = defaultOn ? value != "N" : value == "Y";
             var attrs = active != invert ? {checked: true} : {};
-            if (handler.is_option_fixed(key)) attrs.disabled = true;
+            if (disabled || handler.is_option_fixed(key)) attrs.disabled = true;
             return <button|checkbox .option {attrs} id={key} enabledValue={defaultOn ? default_option_yes : "Y"}
                     disabledValue={defaultOn || key == "disable-udp" ? "N" : default_option_no} invert={invert ? "yes" : "no"}>{translate(label)}</button>;
         }
@@ -142,6 +142,8 @@
             </div>;
         }
 
+        function relayOnly() { return handler.get_option("allow-only-configured-relay") == "Y"; }
+
         function security() {
             return <div>
                 {card("Permissions", <div>
@@ -161,11 +163,8 @@
                     <button .outline #password>{translate("Set permanent password")}</button>)}
                 {card("Security", <div>
                     {toggle("enable-lan-discovery", "Enable LAN discovery")}
-                    {toggle("direct-server", "Enable direct IP access", false)}
-                    <div .line>
-                        <button .outline #port disabled={handler.get_option("direct-server") == "Y" ? "false" : "true"}>{translate("Port")}</button>
-                        <button .outline #whitelist>{translate("IP Whitelisting")}</button>
-                    </div>
+                    <div .value>{translate("Only encrypted sessions are accepted. Direct IP access is disabled.")}</div>
+                    <button .outline #whitelist>{translate("IP Whitelisting")}</button>
                 </div>)}
                 {!hidden("disable-change-id") && handler.is_ok_change_id() && handler.get_connect_status()[1] && handler.get_connect_status()[0] > 0 &&
                     card("ID", <button .outline #change-id>{translate("Change ID")}</button>)}
@@ -174,17 +173,24 @@
 
         function network() {
             var privateServer = !handler.using_public_server();
+            var relay = (handler.get_option("relay-server") || "").trim();
             return <div>
                 {!hidden("hide-server-settings") && card("ID/Relay Server", <div>
                     <div .value>{handler.get_option("custom-rendezvous-server") || translate("Default")}</div>
+                    {relay && <div .value>{translate("Relay Server") + ": " + relay}</div>}
                     <button .outline #server disabled={handler.is_option_fixed("custom-server") ? "true" : "false"}>{translate("Edit")}</button>
+                </div>)}
+                {!hidden("hide-server-settings") && card("Incoming connections", <div>
+                    {toggle("allow-only-configured-relay", "Only allow my configured relay", false, false, !relay && !relayOnly())}
+                    <div .value>{translate(relay ? "Blocks direct connections and WebRTC for new sessions."
+                        : relayOnly() ? "No relay configured. New connections are blocked."
+                        : "Set a relay server above to enable this option.")}</div>
                 </div>)}
                 {!hidden("hide-proxy-settings") && card("Socks5/Http(s) Proxy",
                     <button .outline #proxy disabled={handler.is_option_fixed("socks5-server") ? "true" : "false"}>{translate("Edit")}</button>)}
                 {(!hidden("hide-websocket-settings") || privateServer) && card("Network", <div>
                     {!hidden("hide-websocket-settings") && toggle("allow-websocket", "Use WebSocket", false)}
                     {privateServer && toggle("disable-udp", "Disable UDP", false)}
-                    {privateServer && toggle("allow-insecure-tls-fallback", "Allow insecure TLS fallback", false)}
                 </div>)}
             </div>;
         }
@@ -315,7 +321,7 @@
             if (el.state.disabled || handler.is_option_fixed(el.id)) return;
             var enabled = el.value != (el.attributes["invert"] == "yes");
             handler.set_option(el.id, el.attributes[enabled ? "enabledValue" : "disabledValue"]);
-            if (el.id == "direct-server") $(#port).state.disabled = !enabled;
+            if (el.id == "allow-only-configured-relay") self.timer(1ms, function() { showPage("Network"); });
             if (el.id == "enable-hwcodec" && enabled) handler.check_hwcodec();
         }
         event click $(#page button[type=radio]) (_, el) {
@@ -348,7 +354,6 @@
         }
         event click $(#rdp) (_, el) { handler.set_share_rdp(el.value); }
         event click $(#password) { setPassword(params.refresh); }
-        event click $(#port) { editDirectAccessPort(); }
         event click $(#whitelist) { open_whitelist_dialog(); }
         event click $(#change-id) { changeId(); }
         event click $(#server) { open_custom_server_dialog(function() { showPage("Network"); }); }

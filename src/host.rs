@@ -1,3 +1,4 @@
+pub(crate) mod relay;
 pub(crate) mod update;
 
 fn initialize(log_name: &str) -> bool {
@@ -17,6 +18,10 @@ pub(crate) fn enforce_host_policy() {
         .unwrap()
         .insert("conn-type".to_owned(), "incoming".to_owned());
     let mut settings = hbb_common::config::OVERWRITE_SETTINGS.write().unwrap();
+    settings.insert(
+        base::config::keys::OPTION_ALLOW_INSECURE_TLS_FALLBACK.to_owned(),
+        "N".to_owned(),
+    );
     settings.insert("approve-mode".to_owned(), "password".to_owned());
     settings.insert(
         "verification-method".to_owned(),

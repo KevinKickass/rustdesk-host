@@ -399,6 +399,8 @@ pub struct Connection<'a> {
     port_forward_address: String,
     tx_to_cm: mpsc::UnboundedSender<ipc::Data>,
     authorized: bool,
+    #[cfg(feature = "host-only")]
+    relay_endpoint: Option<String>,
     // The place among the unauthorized connections; given back at authorization.
     unauthorized_id: Option<UnauthorizedID>,
     require_2fa: Option<totp_rs::TOTP>,
@@ -591,6 +593,8 @@ impl Connection<'_> {
             control_permissions,
             controlled_context,
             is_kcp,
+            #[cfg(feature = "host-only")]
+            relay_endpoint,
         } = meta;
         // Android is not supported yet, so we always set control_permissions to None.
         #[cfg(target_os = "android")]
@@ -646,6 +650,8 @@ impl Connection<'_> {
             port_forward_address: "".to_owned(),
             tx_to_cm,
             authorized: false,
+            #[cfg(feature = "host-only")]
+            relay_endpoint,
             unauthorized_id: Some(unauthorized),
             keyboard: Self::permission(keys::OPTION_ENABLE_KEYBOARD, &control_permissions),
             clipboard: Self::permission(keys::OPTION_ENABLE_CLIPBOARD, &control_permissions),
@@ -1927,6 +1933,12 @@ impl Connection<'_> {
             });
             return self.port_forward_mux.is_some();
         }
+        // Legacy tunnels call set_raw(), which drops the session cipher.
+        if cfg!(feature = "host-only") {
+            self.send_login_error_before_close("Encrypted tunnels require multiplexing.")
+                .await;
+            return false;
+        }
         let mut pf = pf.clone();
         let (mut addr, is_rdp) = Self::normalize_port_forward_target(&mut pf);
         self.port_forward_address = addr.clone();
@@ -2017,6 +2029,11 @@ impl Connection<'_> {
             return false;
         }
         if !self.check_trusted_device().await {
+            return false;
+        }
+        // The relay policy may have changed while this login was pending.
+        #[cfg(feature = "host-only")]
+        if crate::host::relay::check(self.relay_endpoint.as_deref()).is_err() {
             return false;
         }
         self.lr.trusted_device_v2_token.clear();
@@ -7669,6 +7686,47 @@ mod test {
         let (accepted, addr) = listener.accept().await.unwrap();
         let served = Stream::Tcp(hbb_common::tcp::FramedStream::from(accepted, addr));
         (served, controller, addr)
+    }
+
+    #[cfg(feature = "host-only")]
+    mod host {
+        use super::*;
+        use crate::server::identity_handshake;
+
+        #[tokio::test]
+        async fn refuses_plaintext_and_an_empty_handshake_reply() {
+            let (mut host, mut peer, _) = stalled_incoming().await;
+            assert!(identity_handshake(&mut host, false).await.is_err());
+            peer.send(&Message::new()).await.unwrap();
+            let err = identity_handshake(&mut host, true).await.unwrap_err();
+            assert!(err.to_string().contains("encrypted session"));
+        }
+
+        #[tokio::test]
+        async fn encrypted_handshake_still_admits_a_peer() {
+            let (mut host, mut peer, _) = stalled_incoming().await;
+            let response = async {
+                let bytes = hbb_common::timeout(3000, peer.next())
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .unwrap();
+                let signed = Message::parse_from_bytes(&bytes).unwrap();
+                let key = sign::PublicKey::from_slice(&Config::get_key_pair().1).unwrap();
+                let (_, pk, _, _) = crate::decode_id_pk_dtls(&signed.signed_id().id, &key).unwrap();
+                let (asymmetric_value, symmetric_value, _) = crate::create_symmetric_key_msg(pk);
+                let mut reply = Message::new();
+                reply.set_public_key(PublicKey {
+                    asymmetric_value,
+                    symmetric_value,
+                    ..Default::default()
+                });
+                peer.send(&reply).await.unwrap();
+            };
+            let (handshake, _) = tokio::join!(identity_handshake(&mut host, true), response);
+            handshake.unwrap();
+            assert!(host.is_secured());
+        }
     }
 
     // Live connections, not bookkeeping: with the limit reached by connections stalled in the

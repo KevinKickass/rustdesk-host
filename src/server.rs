@@ -91,6 +91,13 @@ pub struct ConnectionMeta {
     pub control_permissions: Option<ControlPermissions>,
     pub controlled_context: Option<ControlledContext>,
     pub is_kcp: bool,
+    #[cfg(feature = "host-only")]
+    pub(crate) relay_endpoint: Option<String>,
+}
+
+pub(crate) fn host_relay_only() -> bool {
+    cfg!(feature = "host-only")
+        && Config::get_bool_option(base::config::keys::OPTION_ALLOW_ONLY_CONFIGURED_RELAY)
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -219,6 +226,8 @@ pub async fn create_tcp_connection(
     meta: ConnectionMeta,
 ) -> ResultType<()> {
     let mut stream = stream;
+    #[cfg(feature = "host-only")]
+    crate::host::relay::check(meta.relay_endpoint.as_deref())?;
     // The address the connection layer keys on, whitelist and admission alike.
     let addr = hbb_common::try_into_v4(addr);
     let id = server.write().unwrap().get_new_id();
@@ -351,6 +360,10 @@ async fn identity_handshake(stream: &mut Stream, secure: bool) -> ResultType<()>
         }
     }
 
+    // Older peers can request a plaintext fallback even when secure was set.
+    if cfg!(feature = "host-only") && (!secure || !stream.is_secured()) {
+        bail!("Host requires an encrypted session");
+    }
     Ok(())
 }
 
@@ -408,11 +421,18 @@ async fn create_relay_connection_(
     // The proxy's address family does not constrain the relay target.
     let relay_server = crate::check_port(relay_server, RELAY_PORT);
     let use_ws_proxy = Config::is_proxy() && is_ws_endpoint(&check_ws(&relay_server));
-    let mut stream = socket_client::connect_tcp(
-        socket_client::ipv4_to_ipv6(relay_server, ipv4 || use_ws_proxy),
-        CONNECT_TIMEOUT,
-    )
-    .await?;
+    // A pinned IPv4 literal must not be rewritten into an external DNS name on IPv6.
+    let target =
+        socket_client::ipv4_to_ipv6(relay_server, ipv4 || use_ws_proxy || host_relay_only());
+    #[cfg(feature = "host-only")]
+    let meta = {
+        crate::host::relay::check(Some(&target))?;
+        ConnectionMeta {
+            relay_endpoint: Some(target.clone()),
+            ..meta
+        }
+    };
+    let mut stream = socket_client::connect_tcp(target, CONNECT_TIMEOUT).await?;
     let mut msg_out = RendezvousMessage::new();
     let licence_key = crate::get_key(true).await;
     msg_out.set_request_relay(RequestRelay {

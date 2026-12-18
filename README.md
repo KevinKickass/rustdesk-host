@@ -17,6 +17,24 @@ The host still makes outbound network connections to a RustDesk rendezvous/relay
 connections are required so other clients can find and reach it. "Incoming-only" means this
 binary cannot initiate a remote-control session to another device.
 
+## Incoming connection security
+
+The host requires an encrypted RustDesk session before sending a login challenge.
+It disables direct IP access and insecure TLS fallback. TCP tunneling requires
+a client with multiplexing support because the legacy tunnel drops encryption
+after login.
+
+To restrict new sessions to your own relay, open **Settings → Network → ID/Relay
+Server**, enter your relay hostname or IP (default port 21117) and enable
+**Only allow my configured relay**. The switch is off by default. When enabled,
+LAN connections, hole punching and WebRTC cannot bypass the relay. Clearing the
+relay or losing connectivity to it blocks new sessions. Existing sessions stay
+connected. The IP whitelist still checks the controller's address.
+
+For managed installations set `relay-server` and `allow-only-configured-relay=Y`.
+The relay restriction checks the configured endpoint. Configure the ID server
+and its public key separately on the host and the controller.
+
 ## Build
 
 Initialize the submodule and use the dedicated Fedora 43 x86_64 container build. Locally it uses
