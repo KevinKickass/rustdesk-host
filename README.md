@@ -48,8 +48,9 @@ git submodule update --init --recursive
 
 The resulting Fedora binary is `target/host-release/rustdesk-host`.
 
-The **host-only build** workflow runs on pushes to master, every pushed tag,
-pull requests and manual dispatch. Download the artifacts from the Actions run.
+The **host-only build** workflow runs on pushed tags, pull requests and manual
+dispatch. Pushing to `master` alone skips the package build.
+Download the artifacts from the Actions run.
 This workflow builds packages without publishing a release. Their version comes
 from the host source. For releases, match the tag shown in **About**.
 
