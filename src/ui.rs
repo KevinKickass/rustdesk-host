@@ -488,6 +488,16 @@ impl UI {
         get_icon()
     }
 
+    fn get_host_logo(&self) -> String {
+        #[cfg(feature = "host-only")]
+        return crate::host::logo().unwrap_or_else(|err| {
+            log::warn!("Failed to load logo.png: {err}");
+            get_icon()
+        });
+        #[cfg(not(feature = "host-only"))]
+        String::new()
+    }
+
     fn remove_peer(&mut self, id: String) {
         PeerConfig::remove(&id);
     }
@@ -765,6 +775,7 @@ impl sciter::EventHandler for UI {
         fn store_fav(Value);
         fn recent_sessions_updated();
         fn get_icon();
+        fn get_host_logo();
         fn install_me(String, String);
         fn is_installed();
         fn get_supported_privacy_mode_impls();

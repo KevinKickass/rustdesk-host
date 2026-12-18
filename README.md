@@ -43,6 +43,15 @@ cargo build --locked --release --bin rustdesk-host --no-default-features \
   --features host-only,inline,use_dasp,linux-pkg-config
 ```
 
+## Custom host logo
+
+Place `logo.png` next to the `rustdesk-host` executable on Linux or the host
+`.exe` on Windows. Restart the host UI after replacing the file. The logo is
+centered above the ID section and keeps its aspect ratio. A transparent PNG
+up to 2048 × 2048 pixels and 2 MiB works well. If the file is absent or invalid,
+the window shows the built-in RustDesk logo. The tray and executable icons
+are unchanged.
+
 ## Install on Linux
 
 ```sh

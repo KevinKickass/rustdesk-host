@@ -22,6 +22,43 @@ pub(crate) fn enforce_host_policy() {
     );
 }
 
+pub(crate) fn logo() -> hbb_common::ResultType<String> {
+    use image::{
+        io::{Limits, Reader},
+        ImageFormat,
+    };
+    use std::{
+        fs,
+        io::{Cursor, Read},
+    };
+
+    let path = std::env::current_exe()?.with_file_name("logo.png");
+    if !path.try_exists()? {
+        return Ok(crate::ui::get_icon());
+    }
+    if !fs::metadata(&path)?.is_file() {
+        hbb_common::bail!("logo.png is not a regular file");
+    }
+    const MAX_BYTES: u64 = 2 * 1024 * 1024;
+    let mut bytes = Vec::new();
+    fs::File::open(path)?
+        .take(MAX_BYTES + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_BYTES {
+        hbb_common::bail!("logo.png exceeds 2 MiB");
+    }
+    let mut reader = Reader::with_format(Cursor::new(&bytes), ImageFormat::Png);
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(2048);
+    limits.max_image_height = Some(2048);
+    reader.limits(limits);
+    reader.decode()?;
+    Ok(format!(
+        "data:image/png;base64,{}",
+        crate::common::encode64(bytes)
+    ))
+}
+
 fn run_server() -> i32 {
     if !initialize("server") {
         return 1;

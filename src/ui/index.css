@@ -133,6 +133,13 @@ span.clear-input:hover {
     color: black;
 }
 
+.host-logo {
+    height: 64px;
+    background-repeat: no-repeat;
+    background-position: center center;
+    background-size: contain;
+}
+
 .your-desktop {
     border-spacing: 0.5em;
     border-left: color(accent) solid 2px;
