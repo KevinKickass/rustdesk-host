@@ -11,7 +11,7 @@ use std::{
 };
 
 const REPO: &str = "KevinKickass/rustdesk-host";
-const TAG: &str = concat!("v", env!("CARGO_PKG_VERSION"), "-host.1");
+const TAG: &str = concat!("v", env!("CARGO_PKG_VERSION"), "-host.2");
 const MAX_ARCHIVE: u64 = 128 * 1024 * 1024;
 const MAX_BINARY: u64 = 256 * 1024 * 1024;
 const LINUX: &str = "rustdesk-host-fedora43-x86_64.tar.gz";
