@@ -10,9 +10,15 @@ on:
     tags: ['**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      windows_only:
+        description: Build Windows only
+        type: boolean
+        default: false
 
 jobs:
   fedora-x86_64:
+    if: github.event_name != 'workflow_dispatch' || !inputs.windows_only
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -103,6 +109,12 @@ jobs:
           python3 res/inline-sciter.py
           cargo build --locked --release --bin rustdesk-host \
             --no-default-features --features host-only,inline,use_dasp
+          python3 - <<'PY'
+          from pathlib import Path
+          mask = 'handler.is_permanent_password_set() ? "' + '\u2022' * 8 + '"'
+          if mask.encode('utf-8') not in Path('target/release/rustdesk-host.exe').read_bytes():
+              raise SystemExit('Incorrect permanent password mask in Windows executable')
+          PY
           mkdir -p Release
           cp target/release/rustdesk-host.exe Release/rustdesk-host-x86.exe
           curl -fsSL -o Release/sciter.dll \

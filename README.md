@@ -50,6 +50,7 @@ The resulting Fedora binary is `target/host-release/rustdesk-host`.
 
 The **host-only build** workflow runs on pushed tags, pull requests and manual
 dispatch. Pushing to `master` alone skips the package build.
+For a manual Windows build, select **Build Windows only** to skip Linux.
 Download the artifacts from the Actions run.
 This workflow builds packages without publishing a release. Their version comes
 from the host source. For releases, match the tag shown in **About**.
